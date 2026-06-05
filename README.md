@@ -1,30 +1,34 @@
 # codex-ultracode-effort
 
-Codex에서 "ultracode처럼" 작업하는 방식을 플러그인과 로컬 런타임 스크립트로 표현한 실험적 구현입니다.
+[Korean README](README.ko.md)
 
-이 저장소는 Claude Code의 내부 `ultracode` 구현을 복제한다고 주장하지 않습니다. 대신 Codex에서 관찰 가능한 운영 패턴을 재현합니다.
+Repository: https://github.com/quantsquirrel/codex-ultracode-effort
 
-- 작업을 안전하게 병렬 lane으로 나눕니다.
-- 구현 전에 outcome, context, acceptance criteria를 고정합니다.
-- 같은 wave에서 같은 파일을 여러 worker가 동시에 고치지 않게 합니다.
-- 공식 문서나 외부 의존성이 중요한 경우 researcher/evidence lane을 둡니다.
-- 구현 lane과 별도로 adversarial verification lane을 둡니다.
-- 마지막에 changed files, command evidence, unresolved risks, merge order, done/not-done verdict를 요구합니다.
+`codex-ultracode-effort` is an experimental Codex plugin and local runtime wrapper for working in an ultracode-style operating mode. It is an operational approximation for Codex: a way to structure planning, parallel work lanes, evidence collection, and adversarial verification around Codex and OMX.
 
-짧게 말하면, 이 플러그인은 "에이전트를 많이 부르는 모드"가 아니라 **안전한 병렬 노력치(effort)를 구조화하는 모드**입니다.
+This repository does not claim to clone Claude Code's internal `ultracode` runtime. It focuses on the observable workflow patterns that make high-effort agent work safer and easier to review.
 
-## 왜 필요한가
+- Split work into safe parallel lanes.
+- Freeze the outcome, context, and acceptance criteria before implementation.
+- Prevent multiple workers in the same wave from editing the same files.
+- Add a researcher or evidence lane when official documentation or external dependencies matter.
+- Keep adversarial verification separate from implementation.
+- Require a final synthesis with changed files, command evidence, unresolved risks, merge order, and a done/not-done verdict.
 
-여러 에이전트를 무작정 많이 띄우면 보통 세 가지 문제가 생깁니다.
+In short, this is not a mode for simply calling more agents. It is a mode for structuring safe parallel effort.
 
-1. 서로 같은 파일을 동시에 고칩니다.
-2. 각 worker가 자기 결과를 과신합니다.
-3. 최종 통합자가 어떤 결과를 믿어야 하는지 모릅니다.
+## Why This Exists
 
-`codex-ultracode-effort`는 이 문제를 프롬프트와 실행 규약으로 줄입니다. 핵심은 agent 수가 아니라 다음 순서입니다.
+Launching many agents without structure usually creates three problems.
+
+1. Workers edit the same files at the same time.
+2. Workers over-trust their own results.
+3. The final integrator cannot tell which claims are supported by evidence.
+
+`codex-ultracode-effort` reduces those risks through prompt discipline and execution conventions. The important unit is not the agent count; it is the workflow shape.
 
 ```text
-outcome 재진술
+restate outcome
 -> context snapshot
 -> acceptance criteria
 -> lane ownership
@@ -34,9 +38,9 @@ outcome 재진술
 -> done/not-done verdict
 ```
 
-## 제공하는 것
+## What This Repository Provides
 
-이 저장소는 Codex marketplace 형태입니다.
+This repository is packaged as a Codex marketplace plugin.
 
 ```text
 .
@@ -49,46 +53,46 @@ outcome 재진술
         └── ultracode-doctor
 ```
 
-구성 요소는 두 가지입니다.
+It has two main components.
 
 1. **Codex skill: `$ultracode`**
-   - Codex 안에서 ultracode-style workflow를 선택하고 실행하는 절차를 알려줍니다.
-   - 작은 작업은 직접 처리하고, 넓은 작업은 native subagent lane으로 나누고, durable worker가 필요하면 OMX team으로 승격하는 기준을 제공합니다.
+
+   The skill describes how to choose and run an ultracode-style workflow inside Codex. Small tasks stay direct. Wider tasks can be split into native Codex subagent lanes. Tasks that need durable workers, tmux panes, worktrees, and mailbox lifecycle management can be promoted to an OMX team.
 
 2. **Local runtime scripts**
-   - `ultracode-run`: plan/execute/review/native prompt 또는 `omx team` 명령을 생성합니다.
-   - `ultracode-doctor`: plugin 파일과 로컬 `codex`, `omx`, `tmux`, `git` 상태를 확인합니다.
 
-## 설치
+   `ultracode-run` generates prompts and commands for the `plan`, `execute`, `omx`, `review`, and `native` modes. `ultracode-doctor` checks the plugin files and local `codex`, `omx`, `tmux`, and `git` state.
 
-Codex CLI가 Git marketplace source를 지원해야 합니다.
+## Installation
+
+Codex CLI must support Git marketplace sources.
 
 ```bash
 codex plugin marketplace add quantsquirrel/codex-ultracode-effort --ref main
 codex plugin add codex-ultracode-effort@codex-ultracode-effort
 ```
 
-설치 상태 확인:
+Verify the installed plugin.
 
 ```bash
 codex plugin list | rg 'codex-ultracode-effort'
 ```
 
-새 thread에서 다음처럼 사용할 수 있습니다.
+In a new Codex thread, you can invoke the skill directly.
 
 ```text
-$ultracode 이 작업을 safe parallel lanes로 계획해줘.
+$ultracode plan this work as safe parallel lanes.
 ```
 
-또는 자연어로도 트리거할 수 있습니다.
+You can also trigger it with natural language.
 
 ```text
-ultracode mode로 이 리팩터링을 병렬 lane으로 나눠서 실행해줘.
+Use ultracode mode to split this refactor into parallel lanes.
 ```
 
-## 로컬에서 바로 사용하기
+## Local Usage
 
-clone한 저장소에서:
+From a checkout of this repository:
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-doctor
@@ -97,93 +101,103 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Refa
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode review --task "Review reports/ultracode-reproduction/REPORT.md"
 ```
 
-`--mode native`는 `omx team` 명령을 만들지 않고, Codex native subagents를 쓰는 운영 프롬프트만 출력합니다.
+`--mode native` prints an operating prompt for Codex native subagents instead of creating an `omx team` command.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode native --task "Plan a repo-wide migration"
 ```
 
-## 실행 모드
+## Script Modes
 
-### Direct mode
+`ultracode-run` supports five modes.
 
-작업이 작거나 순차적인 경우입니다. 이때는 굳이 많은 agent를 띄우지 않습니다.
+- `plan`: generate an intake and lane-planning prompt.
+- `execute`: generate an OMX team command for implementation-oriented work.
+- `omx`: generate an OMX team command explicitly.
+- `review`: generate a review and verification prompt.
+- `native`: generate a Codex native-subagent operating prompt without OMX.
 
-예:
+## Operating Modes
 
-- 한 파일의 작은 버그 수정
-- 명확한 CLI 옵션 하나 추가
-- 단일 문서 정리
+### Direct Mode
 
-### Native ultracode mode
+Use direct mode when the task is small or naturally sequential. There is no value in spawning extra agents for a narrow change.
 
-Codex 세션 안에서 subagent를 병렬로 쓰는 방식입니다.
+Examples:
 
-권장 lane:
+- Fix a small bug in one file.
+- Add one clear CLI option.
+- Clean up a single document.
 
-- planner lane: outcome, constraints, acceptance criteria, lane plan 작성
-- researcher/evidence lane: 공식 문서나 외부 의존성 확인
-- worker lanes: 충돌 없는 파일/모듈 단위 작업
-- adversarial verifier lane: worker 주장 검증, 누락 테스트, 충돌 확인
+### Native Ultracode Mode
 
-이 모드는 빠르고 가볍지만, 장기 실행 상태나 tmux/worktree lifecycle은 약합니다.
+Native ultracode mode uses Codex subagents inside the current Codex session.
 
-### OMX team mode
+Recommended lanes:
 
-실제 durable worker, tmux pane, worktree, mailbox, status/shutdown lifecycle이 필요할 때 사용합니다.
+- Planner lane: write the outcome, constraints, acceptance criteria, and lane plan.
+- Researcher/evidence lane: check official documentation or external dependencies.
+- Worker lanes: perform non-conflicting file or module work.
+- Adversarial verifier lane: test worker claims, find missing coverage, and check for conflicts.
 
-`ultracode-run --mode execute`의 기본 출력은 `omx team` 명령입니다.
+This mode is fast and lightweight, but it does not provide durable tmux, worktree, or long-running lifecycle management.
+
+### OMX Team Mode
+
+Use OMX team mode when the work needs durable workers, tmux panes, worktrees, mailbox coordination, and explicit status or shutdown lifecycle.
+
+`ultracode-run --mode execute` prints an `omx team` command by default.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Migrate API client"
 ```
 
-출력 예:
+Example output:
 
 ```bash
 omx team '5:executor' 'ULTRACODE-style Codex/OMX workflow...'
 ```
 
-기본 동작은 **실행하지 않고 명령만 출력**합니다. 실제 worker swarm을 띄우려면 명시적으로 `--run`을 붙여야 합니다.
+By default, the script prints the command and does not execute it. Add `--run` only when you want to start the worker swarm.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task "Migrate API client"
 ```
 
-## 핵심 프롬프트 원리
+## Core Prompt Principles
 
-이 플러그인의 executor prompt는 다음 규칙을 강제합니다.
+The executor prompt enforces the following rules.
 
-### 1. Maximize safe parallelism
+### 1. Maximize Safe Parallelism
 
-목표는 "agent 수 최대화"가 아닙니다. 병렬로 해도 안전한 일만 병렬화합니다.
+The goal is not to maximize the number of agents. The goal is to parallelize only work that is safe to parallelize.
 
-안전한 병렬 작업의 조건:
+Safe parallel work requires:
 
-- 파일/모듈 ownership이 분리되어 있음
-- worker 간 결과가 서로를 덮어쓰지 않음
-- shared file은 later wave로 직렬화 가능
-- 각 lane이 자기 검증 명령을 댈 수 있음
+- Separate file or module ownership.
+- No worker overwrites another worker's result.
+- Shared files can be serialized into a later wave.
+- Each lane can provide its own verification command.
 
-### 2. Intake gate before editing
+### 2. Intake Gate Before Editing
 
-수정 전에 다음을 먼저 고정합니다.
+Before editing, the workflow freezes:
 
 - task outcome
 - constraints
 - unknowns
 - likely touchpoints
-- external docs/dependencies
+- external docs or dependencies
 - acceptance criteria
-- done/fail conditions
+- done and fail conditions
 
-이 과정을 생략하면 worker들이 서로 다른 목표를 향해 달릴 가능성이 커집니다.
+Skipping this gate increases the chance that workers execute different versions of the task.
 
-### 3. File/module ownership
+### 3. File and Module Ownership
 
-각 lane은 시작 전에 자기 경계를 말해야 합니다.
+Each lane must declare its boundary before work starts.
 
-좋은 예:
+Good:
 
 ```text
 Lane A: scripts/ultracode-run option parsing and output generation only
@@ -191,7 +205,7 @@ Lane B: skills/ultracode/SKILL.md documentation only
 Lane C: validation and security review only
 ```
 
-나쁜 예:
+Bad:
 
 ```text
 Worker 1: fix stuff
@@ -199,9 +213,9 @@ Worker 2: improve everything
 Worker 3: review and edit whatever is needed
 ```
 
-### 4. Dependency waves
+### 4. Dependency Waves
 
-같은 파일을 여러 worker가 건드려야 한다면 같은 wave에서 병렬로 하지 않습니다.
+If multiple workers need to touch the same file, they should not run in the same wave.
 
 ```text
 Wave 1: independent module edits
@@ -209,48 +223,48 @@ Wave 2: shared config update
 Wave 3: integration verification
 ```
 
-### 5. Evidence lanes
+### 5. Evidence Lanes
 
-프레임워크 버전, 공식 문서, 외부 API 동작이 correctness에 영향을 주면 researcher/evidence lane을 둡니다.
+When framework versions, official documentation, or external API behavior affect correctness, assign a researcher or evidence lane.
 
-이 lane은 구현하지 않고 근거를 제공합니다.
+That lane provides evidence. It does not implement the change.
 
-### 6. Adversarial verification
+### 6. Adversarial Verification
 
-각 worker의 자기 보고만 믿지 않습니다.
+The workflow does not trust worker self-reports by default.
 
-verification lane은 다음을 확인합니다.
+The verification lane checks:
 
-- changed files가 lane boundary 안에 있는가
-- tests/diagnostics가 실제 요구사항을 증명하는가
-- unsupported claim이 있는가
-- 같은 wave에서 shared file 충돌이 있었는가
-- 최종 결과가 done인지 not-done인지
+- whether changed files stayed within lane boundaries
+- whether tests and diagnostics actually prove the requirements
+- whether any claim is unsupported
+- whether shared-file conflicts happened inside the same wave
+- whether the final state is done or not done
 
-## Safety notes
+## Safety Notes
 
-`ultracode-run`은 기본적으로 명령을 실행하지 않고 출력만 합니다.
+`ultracode-run` prints commands by default and does not execute them.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "..."
 ```
 
-실제 실행은 `--run`을 붙였을 때만 일어납니다.
+Execution happens only when `--run` is provided.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task "..."
 ```
 
-보안상 다음 방어를 넣었습니다.
+The script includes the following defenses:
 
-- `--agents`는 1에서 20 사이 숫자로 제한합니다.
-- `--role`은 letters, digits, underscore, dot, hyphen만 허용합니다.
-- 출력되는 `omx team` command는 target과 prompt를 모두 shell-quote합니다.
-- `--run`은 shell `eval`이 아니라 argv로 `omx team "$TARGET" "$PROMPT"`를 실행합니다.
+- `--agents` is limited to numbers from 1 through 20.
+- `--role` allows only letters, digits, underscore, dot, and hyphen.
+- Generated `omx team` commands shell-quote both the target and the prompt.
+- `--run` invokes `omx team "$TARGET" "$PROMPT"` through argv, not shell `eval`.
 
-## 검증
+## Verification
 
-로컬에서 다음을 실행할 수 있습니다.
+Run these checks locally.
 
 ```bash
 python3 /path/to/plugin-creator/scripts/validate_plugin.py plugins/codex-ultracode-effort
@@ -260,25 +274,25 @@ sh -n plugins/codex-ultracode-effort/scripts/ultracode-doctor
 plugins/codex-ultracode-effort/scripts/ultracode-doctor
 ```
 
-간단한 injection regression:
+Simple injection regression checks:
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --agents '5; printf PWNED' --task smoke
 plugins/codex-ultracode-effort/scripts/ultracode-run --role 'executor; printf PWNED' --task smoke
 ```
 
-둘 다 exit 2로 실패해야 합니다.
+Both commands should fail with exit code 2.
 
-## 범위 밖
+## Out of Scope
 
-이 저장소는 아직 다음을 구현하지 않습니다.
+This repository does not currently implement:
 
-- Claude Code 내부 ultracode runtime 복제
-- 실제 worker 결과를 자동 merge하는 full orchestrator
-- `.omx/state/team` artifacts를 수집하는 benchmark harness
-- mixed Codex/Claude team map 자동화
+- a clone of Claude Code's internal ultracode runtime
+- a full orchestrator that automatically merges real worker results
+- a benchmark harness that collects `.omx/state/team` artifacts
+- mixed Codex/Claude team map automation
 
-이 기능들은 후속 버전에서 `ultracode-run` subcommand로 확장할 수 있습니다.
+These capabilities can be added later as `ultracode-run` subcommands or adjacent workflow tooling.
 
 ## License
 
