@@ -1,0 +1,284 @@
+#!/usr/bin/env sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Usage: ultracode-run [options] [task]
+
+Generate or run ultracode-style Codex/OMX prompts.
+
+Options:
+  --mode plan|execute|omx|review|native
+                                       Workflow mode. Default: execute.
+  --agents N                          Worker count for omx team, 1-20 for OMX modes.
+  --role ROLE                         OMX role prompt name: letters, digits, _, ., or -.
+  --task TEXT                         Task text. If omitted, reads stdin when piped.
+  --goal TEXT                         Alias for --task.
+  --print-command                     Print the generated omx team command. Default for OMX modes.
+  --print-prompt                      Print only the generated prompt.
+  --run                               Execute the generated omx team command.
+  -h, --help                          Show this help.
+EOF
+}
+
+MODE=execute
+AGENTS=
+ROLE=
+TASK=
+ACTION=command
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --mode)
+      if [ "$#" -lt 2 ]; then
+        echo "--mode requires a value" >&2
+        exit 2
+      fi
+      MODE=$2
+      shift 2
+      ;;
+    --agents)
+      if [ "$#" -lt 2 ]; then
+        echo "--agents requires a value" >&2
+        exit 2
+      fi
+      AGENTS=$2
+      shift 2
+      ;;
+    --role)
+      if [ "$#" -lt 2 ]; then
+        echo "--role requires a value" >&2
+        exit 2
+      fi
+      ROLE=$2
+      shift 2
+      ;;
+    --task|--goal)
+      if [ "$#" -lt 2 ]; then
+        echo "$1 requires a value" >&2
+        exit 2
+      fi
+      TASK=$2
+      shift 2
+      ;;
+    --print-command)
+      ACTION=command
+      shift
+      ;;
+    --print-prompt)
+      ACTION=prompt
+      shift
+      ;;
+    --run)
+      ACTION=run
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      while [ "$#" -gt 0 ]; do
+        if [ -z "$TASK" ]; then
+          TASK=$1
+        else
+          TASK="$TASK $1"
+        fi
+        shift
+      done
+      break
+      ;;
+    -*)
+      echo "unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      if [ -z "$TASK" ]; then
+        TASK=$1
+      else
+        TASK="$TASK $1"
+      fi
+      shift
+      ;;
+  esac
+done
+
+if [ -z "$TASK" ] && [ ! -t 0 ]; then
+  TASK=$(cat)
+fi
+
+if [ -z "$TASK" ]; then
+  TASK="<YOUR TASK>"
+fi
+
+case "$MODE" in
+  plan)
+    AGENTS=${AGENTS:-3}
+    ROLE=${ROLE:-architect}
+    ;;
+  execute|omx)
+    AGENTS=${AGENTS:-5}
+    ROLE=${ROLE:-executor}
+    ;;
+  review)
+    AGENTS=${AGENTS:-3}
+    ROLE=${ROLE:-verifier}
+    ;;
+  native)
+    AGENTS=${AGENTS:-0}
+    ROLE=${ROLE:-native}
+    ;;
+  *)
+    echo "invalid --mode: $MODE" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+plan_prompt() {
+  cat <<EOF
+ULTRACODE-style planning pass.
+
+Do not implement.
+
+Produce:
+1. Task outcome restatement.
+2. Context snapshot: constraints, unknowns, likely touchpoints, external dependencies.
+3. Acceptance criteria: commands, expected artifacts, done/fail conditions.
+4. Independent execution lanes with file/module ownership.
+5. Dependency waves and shared-file serialization points.
+6. Verification lane responsibilities.
+7. Merge order and rollback/abort rules.
+
+Task: $TASK
+EOF
+}
+
+execute_prompt() {
+  cat <<EOF
+ULTRACODE-style Codex/OMX workflow.
+
+Goal: maximize safe parallelism, not theatrical agent count.
+
+Intake gate before editing:
+1. Restate the task outcome.
+2. Produce a context snapshot: constraints, unknowns, likely touchpoints, external docs/dependencies that affect correctness.
+3. Define acceptance criteria before implementation: required commands, expected artifacts, manual QA checks if relevant, and exact done/fail conditions.
+
+Lane planning:
+- Decompose by file/module ownership.
+- Assign each worker a lane boundary before editing.
+- No two workers may edit the same file in the same wave.
+- Shared files require an explicit later serialized wave.
+- Prefer isolated worktrees or an explicit file ownership ledger if available.
+- If official docs, framework versions, or external dependency behavior affect correctness, dedicate one researcher/evidence lane before or alongside implementation.
+
+Required lanes:
+1. Implementation lanes for independent modules/subtasks.
+2. Local verification by each implementation lane.
+3. One adversarial verification lane that checks worker outputs, missing tests, integration risk, regressions, file collisions, and final build/test status.
+4. Coordinator synthesis with merge order, changed files, command evidence, unresolved risks, and a done/not-done verdict.
+
+Worker rules:
+- State lane boundary before editing.
+- Report changed files, commands run, outputs, and remaining risks.
+- Do not claim completion without relevant diagnostics/tests.
+- If blocked, report blocker and continue only with independent safe work.
+- If a lane needs a shared file, stop and request serialization in the next wave.
+
+Task: $TASK
+EOF
+}
+
+review_prompt() {
+  cat <<EOF
+ULTRACODE-style adversarial verification pass.
+
+Do not implement new features unless the user explicitly asks.
+
+Review:
+1. Whether the claimed outcome matches the actual diff/state.
+2. File/module ownership and any same-wave collision risk.
+3. Missing tests, weak evidence, unsupported claims, and integration risks.
+4. Build/test/manual QA evidence and whether it proves completion.
+5. Remaining risks and exact done/not-done verdict.
+
+Task or artifact to review: $TASK
+EOF
+}
+
+native_prompt() {
+  cat <<EOF
+Native Codex ultracode protocol.
+
+Use Codex subagents for independent planning, research/evidence, and adversarial verification lanes. Keep final writes in the root agent unless implementation lanes are clearly disjoint by file/module ownership. If multiple agents need the same files, serialize the work or escalate to OMX team mode.
+
+Required output:
+- outcome restatement,
+- context snapshot,
+- acceptance criteria,
+- lane plan,
+- evidence from each lane,
+- unresolved risks,
+- done/not-done verdict.
+
+Task: $TASK
+EOF
+}
+
+case "$MODE" in
+  plan) PROMPT=$(plan_prompt) ;;
+  execute|omx) PROMPT=$(execute_prompt) ;;
+  review) PROMPT=$(review_prompt) ;;
+  native) PROMPT=$(native_prompt) ;;
+esac
+
+shell_quote() {
+  printf "%s" "$1" | sed "s/'/'\\\\''/g; 1s/^/'/; \$s/\$/'/"
+}
+
+validate_agents() {
+  case "$AGENTS" in
+    0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20) ;;
+    *)
+      echo "invalid --agents: $AGENTS (expected an integer from 1 to 20)" >&2
+      exit 2
+      ;;
+  esac
+
+  if [ "$MODE" != "native" ] && [ "$AGENTS" = "0" ]; then
+    echo "invalid --agents: 0 (OMX modes require an integer from 1 to 20)" >&2
+    exit 2
+  fi
+}
+
+validate_role() {
+  case "$ROLE" in
+    ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-]*)
+      echo "invalid --role: $ROLE (use letters, digits, underscore, dot, or hyphen)" >&2
+      exit 2
+      ;;
+  esac
+}
+
+validate_agents
+validate_role
+
+if [ "$ACTION" = "prompt" ] || [ "$MODE" = "native" ]; then
+  printf "%s\n" "$PROMPT"
+  exit 0
+fi
+
+TARGET="${AGENTS}:${ROLE}"
+
+if [ "$ACTION" = "run" ]; then
+  if ! command -v omx >/dev/null 2>&1; then
+    echo "omx is not available; use --print-prompt or install/enable OMX first" >&2
+    exit 127
+  fi
+  exec omx team "$TARGET" "$PROMPT"
+fi
+
+printf "omx team %s %s\n" "$(shell_quote "$TARGET")" "$(shell_quote "$PROMPT")"

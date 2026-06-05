@@ -1,0 +1,35 @@
+{
+  "name": "codex-ultracode-effort",
+  "version": "0.1.0",
+  "description": "Codex ultracode-style effort mode for safe parallel lanes, evidence, and verification.",
+  "author": {
+    "name": "quantsquirrel"
+  },
+  "homepage": "https://github.com/quantsquirrel/codex-ultracode-effort",
+  "repository": "https://github.com/quantsquirrel/codex-ultracode-effort",
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "ultracode",
+    "agents",
+    "parallel",
+    "omx"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex Ultracode Effort",
+    "shortDescription": "Safe parallel effort mode for Codex.",
+    "longDescription": "Codex Ultracode Effort adds an ultracode-style workflow skill plus local prompt/runtime scripts for safe parallel lanes, intake gates, evidence, adversarial verification, and optional OMX team command generation.",
+    "developerName": "quantsquirrel",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Run this task in ultracode mode.",
+      "Plan this with safe parallel lanes.",
+      "Review this with ultracode verification."
+    ]
+  }
+}

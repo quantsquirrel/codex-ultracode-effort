@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ultracode"
+  short_description: "Safe parallel lanes and verification"
+  default_prompt: "Use $ultracode to plan this with safe parallel lanes."
+  brand_color: "#111827"

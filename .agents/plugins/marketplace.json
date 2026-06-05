@@ -1,0 +1,20 @@
+{
+  "name": "codex-ultracode-effort",
+  "interface": {
+    "displayName": "Codex Ultracode Effort"
+  },
+  "plugins": [
+    {
+      "name": "codex-ultracode-effort",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-ultracode-effort"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

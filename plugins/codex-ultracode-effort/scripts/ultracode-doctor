@@ -1,0 +1,53 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PLUGIN_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+
+status=0
+
+check_file() {
+  label=$1
+  path=$2
+  if [ -e "$path" ]; then
+    printf "[OK] %s: %s\n" "$label" "$path"
+  else
+    printf "[FAIL] %s missing: %s\n" "$label" "$path"
+    status=1
+  fi
+}
+
+check_cmd() {
+  label=$1
+  cmd=$2
+  if command -v "$cmd" >/dev/null 2>&1; then
+    printf "[OK] %s: %s\n" "$label" "$(command -v "$cmd")"
+  else
+    printf "[WARN] %s not found: %s\n" "$label" "$cmd"
+  fi
+}
+
+check_file "plugin manifest" "$PLUGIN_DIR/.codex-plugin/plugin.json"
+check_file "ultracode skill" "$PLUGIN_DIR/skills/ultracode/SKILL.md"
+check_file "runtime script" "$SCRIPT_DIR/ultracode-run"
+
+check_cmd "codex CLI" codex
+check_cmd "omx CLI" omx
+check_cmd "tmux" tmux
+check_cmd "git" git
+
+if command -v omx >/dev/null 2>&1; then
+  printf "[INFO] omx version: "
+  omx --version 2>/dev/null || true
+fi
+
+if command -v codex >/dev/null 2>&1; then
+  printf "[INFO] codex plugin list contains codex-ultracode-effort: "
+  if codex plugin list 2>/dev/null | grep -q 'codex-ultracode-effort'; then
+    printf "yes\n"
+  else
+    printf "no\n"
+  fi
+fi
+
+exit "$status"
