@@ -57,11 +57,11 @@ outcome 재진술
 
 1. **Codex skill: `$ultracode`**
    - Codex 안에서 ultracode식 워크플로를 선택하고 실행하는 절차를 안내합니다.
-   - 작은 작업은 직접 처리하고, 넓은 작업은 native subagent lane으로 나누며, durable worker가 필요하면 OMX team으로 승격하는 기준을 제공합니다.
+   - 작은 작업은 직접 처리하고, 넓은 작업은 native subagent lane으로 나누며, 명시적인 lane 소유권과 검증 기준을 제공합니다.
 
 2. **로컬 런타임 스크립트**
-   - `ultracode-run`: `plan`, `execute`, `omx`, `review`, `native` 모드의 프롬프트 또는 `omx team` 명령을 생성합니다.
-   - `ultracode-doctor`: 플러그인 파일과 로컬 `codex`, `omx`, `tmux`, `git` 상태를 확인합니다.
+   - `ultracode-run`: `plan`, `execute`, `review`, `native` 모드의 프롬프트를 생성합니다.
+   - `ultracode-doctor`: 플러그인 파일과 로컬 `codex`, `git` 상태를 확인합니다.
 
 ## 설치
 
@@ -101,7 +101,7 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Refa
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode review --task "Review reports/ultracode-reproduction/REPORT.md"
 ```
 
-`--mode native`는 `omx team` 명령을 만들지 않고, Codex native subagents를 쓰는 운영 프롬프트만 출력합니다.
+`--mode native`는 Codex native subagents를 쓰는 운영 프롬프트를 출력합니다.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode native --task "Plan a repo-wide migration"
@@ -132,11 +132,11 @@ Codex 세션 안에서 subagent를 병렬로 쓰는 방식입니다.
 
 이 모드는 빠르고 가볍지만, 장기 실행 상태나 tmux/worktree 수명 주기 관리는 제한적입니다.
 
-### OMX team mode
+### Prompt-only runtime
 
-실제 durable worker, tmux pane, worktree, mailbox, status/shutdown 수명 주기가 필요할 때 사용합니다.
+런타임은 prompt-only입니다. 외부 worker process를 실행하지 않습니다.
 
-`ultracode-run --mode execute`의 기본 출력은 `omx team` 명령입니다.
+`ultracode-run --mode execute`의 기본 출력은 implementation prompt입니다.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Migrate API client"
@@ -144,11 +144,11 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Migr
 
 출력 예:
 
-```bash
-omx team '5:executor' 'ULTRACODE-style Codex/OMX workflow...'
+```text
+ULTRACODE-style Codex workflow.
 ```
 
-기본 동작은 **실행하지 않고 명령만 출력**하는 것입니다. 여러 worker를 실제로 띄우려면 명시적으로 `--run`을 붙여야 합니다.
+출력된 prompt를 현재 Codex 세션에서 사용하고, lane boundary가 명확할 때만 native subagent를 띄웁니다. `--run`은 외부 worker runtime을 시작하지 않도록 의도적으로 거부됩니다.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task "Migrate API client"
@@ -233,13 +233,13 @@ verification lane은 다음을 확인합니다.
 
 ## 안전 참고 사항
 
-`ultracode-run`은 기본적으로 명령을 실행하지 않고 출력만 합니다.
+`ultracode-run`은 기본적으로 외부 명령을 실행하지 않고 prompt만 출력합니다.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "..."
 ```
 
-실제 실행은 `--run`을 붙였을 때만 일어납니다.
+외부 실행은 제공하지 않습니다.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task "..."
@@ -247,10 +247,9 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task
 
 보안상 다음 방어를 넣었습니다.
 
-- `--agents`는 1에서 20 사이 숫자로 제한합니다.
+- `--agents`는 0에서 20 사이 숫자로 제한합니다.
 - `--role`은 영문자, 숫자, 밑줄, 점, 하이픈만 허용합니다.
-- 출력되는 `omx team` 명령은 대상과 프롬프트를 모두 안전하게 셸 인용합니다.
-- `--run`은 셸 `eval`이 아니라 argv로 `omx team "$TARGET" "$PROMPT"`를 실행합니다.
+- `--run`은 어떤 외부 worker도 실행하기 전에 종료합니다.
 
 ## 검증
 
@@ -279,7 +278,7 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --role 'executor; printf PW
 
 - Claude Code 내부 ultracode runtime 복제
 - 실제 worker 결과를 자동 merge하는 full orchestrator
-- `.omx/state/team` artifacts를 수집하는 benchmark harness
+- 외부 worker artifacts를 수집하는 benchmark harness
 - mixed Codex/Claude team map 자동화
 
 이 기능들은 후속 버전에서 `ultracode-run` 하위 명령으로 확장할 수 있습니다.

@@ -5,18 +5,18 @@ usage() {
   cat <<'EOF'
 Usage: ultracode-run [options] [task]
 
-Generate or run ultracode-style Codex/OMX prompts.
+Generate ultracode-style Codex native workflow prompts.
 
 Options:
-  --mode plan|execute|omx|review|native
+  --mode plan|execute|review|native
                                        Workflow mode. Default: execute.
-  --agents N                          Worker count for omx team, 1-20 for OMX modes.
-  --role ROLE                         OMX role prompt name: letters, digits, _, ., or -.
+  --agents N                          Suggested lane count, 0-20.
+  --role ROLE                         Coordinator label: letters, digits, _, ., or -.
   --task TEXT                         Task text. If omitted, reads stdin when piped.
   --goal TEXT                         Alias for --task.
-  --print-command                     Print the generated omx team command. Default for OMX modes.
+  --print-command                     Deprecated alias for --print-prompt.
   --print-prompt                      Print only the generated prompt.
-  --run                               Execute the generated omx team command.
+  --run                               Refuse external execution; this tool is prompt-only.
   -h, --help                          Show this help.
 EOF
 }
@@ -118,7 +118,7 @@ case "$MODE" in
     AGENTS=${AGENTS:-3}
     ROLE=${ROLE:-architect}
     ;;
-  execute|omx)
+  execute)
     AGENTS=${AGENTS:-5}
     ROLE=${ROLE:-executor}
     ;;
@@ -158,7 +158,7 @@ EOF
 
 execute_prompt() {
   cat <<EOF
-ULTRACODE-style Codex/OMX workflow.
+ULTRACODE-style Codex workflow.
 
 Goal: maximize safe parallelism, not theatrical agent count.
 
@@ -213,7 +213,7 @@ native_prompt() {
   cat <<EOF
 Native Codex ultracode protocol.
 
-Use Codex subagents for independent planning, research/evidence, and adversarial verification lanes. Keep final writes in the root agent unless implementation lanes are clearly disjoint by file/module ownership. If multiple agents need the same files, serialize the work or escalate to OMX team mode.
+Use Codex subagents for independent planning, research/evidence, and adversarial verification lanes. Keep final writes in the root agent unless implementation lanes are clearly disjoint by file/module ownership. If multiple agents need the same files, serialize the work into a later wave.
 
 Required output:
 - outcome restatement,
@@ -230,28 +230,19 @@ EOF
 
 case "$MODE" in
   plan) PROMPT=$(plan_prompt) ;;
-  execute|omx) PROMPT=$(execute_prompt) ;;
+  execute) PROMPT=$(execute_prompt) ;;
   review) PROMPT=$(review_prompt) ;;
   native) PROMPT=$(native_prompt) ;;
 esac
-
-shell_quote() {
-  printf "%s" "$1" | sed "s/'/'\\\\''/g; 1s/^/'/; \$s/\$/'/"
-}
 
 validate_agents() {
   case "$AGENTS" in
     0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20) ;;
     *)
-      echo "invalid --agents: $AGENTS (expected an integer from 1 to 20)" >&2
+      echo "invalid --agents: $AGENTS (expected an integer from 0 to 20)" >&2
       exit 2
       ;;
   esac
-
-  if [ "$MODE" != "native" ] && [ "$AGENTS" = "0" ]; then
-    echo "invalid --agents: 0 (OMX modes require an integer from 1 to 20)" >&2
-    exit 2
-  fi
 }
 
 validate_role() {
@@ -266,19 +257,12 @@ validate_role() {
 validate_agents
 validate_role
 
-if [ "$ACTION" = "prompt" ] || [ "$MODE" = "native" ]; then
+if [ "$ACTION" = "run" ]; then
+  echo "ultracode-run is prompt-only and no longer launches an external worker runtime; use the printed prompt with Codex native subagents" >&2
+  exit 2
+fi
+
+if [ "$ACTION" = "prompt" ] || [ "$ACTION" = "command" ] || [ "$MODE" = "native" ]; then
   printf "%s\n" "$PROMPT"
   exit 0
 fi
-
-TARGET="${AGENTS}:${ROLE}"
-
-if [ "$ACTION" = "run" ]; then
-  if ! command -v omx >/dev/null 2>&1; then
-    echo "omx is not available; use --print-prompt or install/enable OMX first" >&2
-    exit 127
-  fi
-  exec omx team "$TARGET" "$PROMPT"
-fi
-
-printf "omx team %s %s\n" "$(shell_quote "$TARGET")" "$(shell_quote "$PROMPT")"

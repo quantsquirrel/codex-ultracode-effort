@@ -12,14 +12,13 @@
     "codex",
     "ultracode",
     "agents",
-    "parallel",
-    "omx"
+    "parallel"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Codex Ultracode Effort",
     "shortDescription": "Safe parallel effort mode for Codex.",
-    "longDescription": "Codex Ultracode Effort adds an ultracode-style workflow skill plus local prompt/runtime scripts for safe parallel lanes, intake gates, evidence, adversarial verification, and optional OMX team command generation.",
+    "longDescription": "Codex Ultracode Effort adds an ultracode-style workflow skill plus local prompt/runtime scripts for safe parallel lanes, intake gates, evidence, and adversarial verification.",
     "developerName": "quantsquirrel",
     "category": "Productivity",
     "capabilities": [

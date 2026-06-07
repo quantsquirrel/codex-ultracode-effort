@@ -1,6 +1,5 @@
 .DS_Store
 .codex/
-.omx/
 node_modules/
 *.log
 tmp/

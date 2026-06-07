@@ -1,17 +1,16 @@
 ---
 name: ultracode
-description: Use when the user asks for ultracode, ultracode mode, Claude Code ultracode-like workflow, many agents, maximum safe parallelism, Codex plugin/runtime orchestration, or broad work that should be decomposed into independent lanes with verification and evidence. Uses native Codex subagents by default and can escalate to local OMX team runtime for durable tmux/worktree execution.
+description: Use when the user asks for ultracode, ultracode mode, Claude Code ultracode-like workflow, many agents, maximum safe parallelism, Codex plugin/runtime orchestration, or broad work that should be decomposed into independent lanes with verification and evidence. Uses native Codex subagents by default with explicit lane ownership and verification.
 ---
 
-# Ultracode Runtime
+# ultracode runtime
 
-Ultracode mode is an operational approximation, not a claim that Codex recreates Claude Code internals. The goal is maximum safe parallelism with explicit lane ownership, evidence, adversarial verification, and a concrete done/not-done verdict.
+ultracode mode is an operational approximation, not a claim that Codex recreates Claude Code internals. The goal is maximum safe parallelism with explicit lane ownership, evidence, adversarial verification, and a concrete done/not-done verdict.
 
 ## Mode Selection
 
 - **Direct mode**: Use normal Codex execution when the task is small, sequential, or a single-file edit.
-- **Native ultracode mode**: Use Codex subagents for planning, research, evidence gathering, and adversarial review when the task is broad but does not require durable worker state.
-- **OMX team mode**: Use the local `omx team` runtime when the user asks for many real workers, durable tmux/worktree execution, lifecycle/status/shutdown behavior, or parallel editing that should not share one worktree.
+- **Native ultracode mode**: Use Codex subagents for planning, research, evidence gathering, implementation lanes, and adversarial review when the task is broad.
 - **Plan-only mode**: Use before risky implementation, architecture changes, broad refactors, or unclear file ownership.
 - **Review mode**: Use after implementation to challenge claims, file collisions, missing tests, and integration risk.
 
@@ -38,9 +37,9 @@ Use native subagents for independent non-conflicting lanes:
 - Worker lanes: only for disjoint files/modules, or produce patch plans for the root agent to apply.
 - Adversarial verifier lane: challenge worker output, unsupported claims, missing tests, collisions, and integration status.
 
-In native mode, the root agent owns final writes unless separate edit lanes are clearly disjoint. If multiple agents would need the same file, serialize the work or escalate to OMX team mode.
+In native mode, the root agent owns final writes unless separate edit lanes are clearly disjoint. If multiple agents would need the same file, serialize the work into a later wave.
 
-## OMX Runtime Protocol
+## Runtime Protocol
 
 Use the bundled scripts from the plugin root when a shell runtime is useful:
 
@@ -51,14 +50,14 @@ scripts/ultracode-run --mode execute --task "<YOUR TASK>"
 scripts/ultracode-run --mode review --task "<YOUR TASK>"
 ```
 
-`ultracode-run` prints an `omx team` command by default. Add `--print-prompt` to print only the prompt, or `--run` to execute the generated `omx team` command.
+`ultracode-run` prints native Codex workflow prompts. It does not launch an external worker runtime.
 
 ## Canonical Executor Prompt
 
 Use this wording as the base prompt for execution:
 
 ```text
-ULTRACODE-style Codex/OMX workflow. Goal: maximize safe parallelism, not theatrical agent count. Before editing, restate the outcome, produce a context snapshot, and define acceptance criteria: required commands, expected artifacts, manual QA checks if relevant, and exact done/fail conditions. Decompose by file/module ownership. Assign each worker a lane boundary before editing. No two workers may edit the same file in the same wave. Shared files require an explicit serialized wave. Prefer isolated worktrees or an explicit ownership ledger if available. If official docs, framework versions, or external dependency behavior affect correctness, dedicate one researcher/evidence lane. Keep one adversarial verification lane for worker outputs, missing tests, integration risk, regressions, file collisions, and final build/test status. Coordinator must report merge order, changed files, command evidence, unresolved risks, and a done/not-done verdict. Task: <YOUR TASK>
+ULTRACODE-style Codex workflow. Goal: maximize safe parallelism, not theatrical agent count. Before editing, restate the outcome, produce a context snapshot, and define acceptance criteria: required commands, expected artifacts, manual QA checks if relevant, and exact done/fail conditions. Decompose by file/module ownership. Assign each worker a lane boundary before editing. No two workers may edit the same file in the same wave. Shared files require an explicit serialized wave. Prefer isolated worktrees or an explicit ownership ledger if available. If official docs, framework versions, or external dependency behavior affect correctness, dedicate one researcher/evidence lane. Keep one adversarial verification lane for worker outputs, missing tests, integration risk, regressions, file collisions, and final build/test status. Coordinator must report merge order, changed files, command evidence, unresolved risks, and a done/not-done verdict. Task: <YOUR TASK>
 ```
 
 ## Completion Requirements

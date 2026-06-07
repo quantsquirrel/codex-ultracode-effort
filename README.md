@@ -4,7 +4,7 @@
 
 Repository: https://github.com/quantsquirrel/codex-ultracode-effort
 
-`codex-ultracode-effort` is an experimental Codex plugin and local runtime wrapper for working in an ultracode-style operating mode. It is an operational approximation for Codex: a way to structure planning, parallel work lanes, evidence collection, and adversarial verification around Codex and OMX.
+`codex-ultracode-effort` is an experimental Codex plugin and local runtime wrapper for working in an ultracode-style operating mode. It is an operational approximation for Codex: a way to structure planning, parallel work lanes, evidence collection, and adversarial verification around native Codex subagents.
 
 This repository does not claim to clone Claude Code's internal `ultracode` runtime. It focuses on the observable workflow patterns that make high-effort agent work safer and easier to review.
 
@@ -57,11 +57,11 @@ It has two main components.
 
 1. **Codex skill: `$ultracode`**
 
-   The skill describes how to choose and run an ultracode-style workflow inside Codex. Small tasks stay direct. Wider tasks can be split into native Codex subagent lanes. Tasks that need durable workers, tmux panes, worktrees, and mailbox lifecycle management can be promoted to an OMX team.
+   The skill describes how to choose and run an ultracode-style workflow inside Codex. Small tasks stay direct. Wider tasks can be split into native Codex subagent lanes with explicit ownership and verification.
 
 2. **Local runtime scripts**
 
-   `ultracode-run` generates prompts and commands for the `plan`, `execute`, `omx`, `review`, and `native` modes. `ultracode-doctor` checks the plugin files and local `codex`, `omx`, `tmux`, and `git` state.
+   `ultracode-run` generates prompts for the `plan`, `execute`, `review`, and `native` modes. `ultracode-doctor` checks the plugin files and local `codex` and `git` state.
 
 ## Installation
 
@@ -101,7 +101,7 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Refa
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode review --task "Review reports/ultracode-reproduction/REPORT.md"
 ```
 
-`--mode native` prints an operating prompt for Codex native subagents instead of creating an `omx team` command.
+`--mode native` prints an operating prompt for Codex native subagents.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode native --task "Plan a repo-wide migration"
@@ -109,13 +109,12 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode native --task "Plan 
 
 ## Script Modes
 
-`ultracode-run` supports five modes.
+`ultracode-run` supports four modes.
 
 - `plan`: generate an intake and lane-planning prompt.
-- `execute`: generate an OMX team command for implementation-oriented work.
-- `omx`: generate an OMX team command explicitly.
+- `execute`: generate an implementation-oriented native Codex workflow prompt.
 - `review`: generate a review and verification prompt.
-- `native`: generate a Codex native-subagent operating prompt without OMX.
+- `native`: generate a Codex native-subagent operating prompt.
 
 ## Operating Modes
 
@@ -129,7 +128,7 @@ Examples:
 - Add one clear CLI option.
 - Clean up a single document.
 
-### Native Ultracode Mode
+### Native ultracode mode
 
 Native ultracode mode uses Codex subagents inside the current Codex session.
 
@@ -142,11 +141,11 @@ Recommended lanes:
 
 This mode is fast and lightweight, but it does not provide durable tmux, worktree, or long-running lifecycle management.
 
-### OMX Team Mode
+### Prompt-Only Runtime
 
-Use OMX team mode when the work needs durable workers, tmux panes, worktrees, mailbox coordination, and explicit status or shutdown lifecycle.
+The runtime is prompt-only. It does not launch external worker processes.
 
-`ultracode-run --mode execute` prints an `omx team` command by default.
+`ultracode-run --mode execute` prints an implementation prompt by default.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Migrate API client"
@@ -154,11 +153,11 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "Migr
 
 Example output:
 
-```bash
-omx team '5:executor' 'ULTRACODE-style Codex/OMX workflow...'
+```text
+ULTRACODE-style Codex workflow.
 ```
 
-By default, the script prints the command and does not execute it. Add `--run` only when you want to start the worker swarm.
+Use that prompt in the current Codex session and spawn native subagents only when the lane boundaries are clear. `--run` is intentionally refused so the script cannot start an external worker runtime.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task "Migrate API client"
@@ -243,13 +242,13 @@ The verification lane checks:
 
 ## Safety Notes
 
-`ultracode-run` prints commands by default and does not execute them.
+`ultracode-run` prints prompts by default and does not execute external worker runtimes.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --task "..."
 ```
 
-Execution happens only when `--run` is provided.
+External execution is intentionally unavailable.
 
 ```bash
 plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task "..."
@@ -257,10 +256,9 @@ plugins/codex-ultracode-effort/scripts/ultracode-run --mode execute --run --task
 
 The script includes the following defenses:
 
-- `--agents` is limited to numbers from 1 through 20.
+- `--agents` is limited to numbers from 0 through 20.
 - `--role` allows only letters, digits, underscore, dot, and hyphen.
-- Generated `omx team` commands shell-quote both the target and the prompt.
-- `--run` invokes `omx team "$TARGET" "$PROMPT"` through argv, not shell `eval`.
+- `--run` exits before launching anything.
 
 ## Verification
 
@@ -289,7 +287,7 @@ This repository does not currently implement:
 
 - a clone of Claude Code's internal ultracode runtime
 - a full orchestrator that automatically merges real worker results
-- a benchmark harness that collects `.omx/state/team` artifacts
+- a benchmark harness that collects external worker artifacts
 - mixed Codex/Claude team map automation
 
 These capabilities can be added later as `ultracode-run` subcommands or adjacent workflow tooling.
